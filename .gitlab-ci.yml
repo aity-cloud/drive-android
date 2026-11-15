@@ -6,10 +6,12 @@
 
 workflow:
   rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_TAG =~ /^v.+-aity-\d+$/
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
 
 variables:
+  VULNERABILITY_GATE_MODE: report
   # renovate: datasource=github-tags depName=owncloud/android
   UPSTREAM_TAG: "v4.8.4"
 
@@ -17,6 +19,8 @@ stages:
   - materialize
   - build
   - smoke
+  - vulnerability-scan
+  - vulnerability-gate
   - publish-staging
   - promote
   - mirror
@@ -31,6 +35,9 @@ default:
   interruptible: true
 
 include:
+  - project: aity-cloud/shared
+    ref: bf93f546b56b96ede076b19d4a2aabea33b929e6
+    file: jobs/vulnerability.yml
   - project: aity-cloud/drive/meta
     ref: main
     file: ci/mirror.yml
@@ -87,6 +94,25 @@ build:
     reports:
       junit: reports/junit/*.xml
 
+dependency-inventory:
+  stage: build
+  image: ghcr.io/cirruslabs/android-sdk:36
+  variables:
+    GRADLE_USER_HOME: $CI_PROJECT_DIR/.gradle-home
+  cache:
+    key: gradle-$UPSTREAM_TAG
+    paths: [.gradle-home/caches/modules-2, .gradle-home/wrapper]
+  script:
+    - bash scripts/materialize.sh production
+    - >-
+      (cd build/upstream && ./gradlew --no-daemon
+      --init-script "$CI_PROJECT_DIR/scripts/vulnerability-locks.gradle"
+      --write-locks resolveVulnerabilityDependencies)
+    - test -s build/upstream/owncloudApp/gradle.lockfile
+  artifacts:
+    paths: [build/upstream/**/gradle.lockfile, build/upstream/**/buildscript-gradle.lockfile]
+    expire_in: 1 week
+
 # Tier 2b: the account journey on an emulator, against drive.aity.works.
 # Signs in with the real drive-android OIDC client (the app's own
 # authorization request, PKCE verifier and token exchange - only the system
@@ -106,6 +132,11 @@ smoke:emulator:
   stage: smoke
   tags: [macos]
   when: manual
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: never
+    - when: manual
+      allow_failure: true
   needs: []
   timeout: 1h
   script:
@@ -122,6 +153,11 @@ measure:emulator-flakiness:
   stage: smoke
   tags: [macos]
   when: manual
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: never
+    - when: manual
+      allow_failure: true
   needs: []
   allow_failure: true
   timeout: 2h
@@ -145,7 +181,7 @@ publish-staging:
     - if: $CI_COMMIT_TAG =~ /^v.+-aity-\d+$/
       when: manual
       allow_failure: true
-  needs: [build]
+  needs: [build, vulnerability-gate]
   script:
     - |
       if [ -z "$PLAY_SERVICE_ACCOUNT_JSON" ]; then
@@ -176,7 +212,7 @@ metadata:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       when: manual
       allow_failure: true
-  needs: []
+  needs: [vulnerability-gate]
   script:
     - |
       if [ -z "$PLAY_SERVICE_ACCOUNT_JSON" ]; then
@@ -197,7 +233,7 @@ promote:
     - if: $CI_COMMIT_TAG =~ /^v.+-aity-\d+$/
       when: manual
       allow_failure: true
-  needs: [build, publish-staging]
+  needs: [build, publish-staging, vulnerability-gate]
   script:
     - |
       if [ -z "$PLAY_SERVICE_ACCOUNT_JSON" ]; then
@@ -210,3 +246,6 @@ promote:
     - gem install bundler --no-document
     - bundle install
     - bundle exec fastlane android deploy aab:$(ls dist/production/*.aab) package_name:tech.aity.drive track:production release_status:draft
+
+mirror:github:
+  needs: [vulnerability-gate]
