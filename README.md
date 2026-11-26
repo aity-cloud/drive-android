@@ -1,7 +1,7 @@
 # Aity Drive for Android - Factory
 
 Produces the Aity Drive Android Client from the upstream ownCloud Android
-client: a small Overlay (Branding + one Patch + CI) on top of a pinned
+client: a small Overlay (Branding + a few Patches + CI) on top of a pinned
 upstream release. Never a fork, never a copy of the upstream tree.
 Vocabulary and rules: `drive/meta` (`CONTEXT.md`, `AGENTS.md`,
 `specs/aity-drive-v1.md`).
@@ -11,7 +11,7 @@ Vocabulary and rules: `drive/meta` (`CONTEXT.md`, `AGENTS.md`,
 ```
 .gitlab-ci.yml          pipeline + the Pin (UPSTREAM_TAG, renovate-watched)
 UPSTREAM.md             what the Pin is, how to Bump
-PATCHES.md              patch inventory (currently exactly one)
+PATCHES.md              patch inventory
 MAINTAINING.md          traps this Factory has actually hit
 overlay/
   common/               branding shared by both Environment builds

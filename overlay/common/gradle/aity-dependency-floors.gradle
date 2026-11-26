@@ -1,0 +1,57 @@
+// Minimum versions for vulnerable libraries the Pin resolves: the build
+// classpath (AGP, its test platform, cyclonedx, ksp/Room) and the app.
+// A floor only raises; a Pin that already resolves newer keeps its version.
+// Re-examine on every Bump and drop the floors the Pin has outgrown.
+def moduleFloors = [
+    'com.fasterxml.jackson.core:jackson-core'    : '2.21.7',
+    'com.fasterxml.jackson.core:jackson-databind': '2.21.7',
+    'com.google.guava:guava'                     : '33.7.2',
+    'com.google.protobuf:protobuf-java'          : '3.25.5',
+    'com.google.protobuf:protobuf-java-util'     : '3.25.5',
+    'commons-io:commons-io'                      : '2.14.0',
+    'org.bitbucket.b_c:jose4j'                   : '0.9.6',
+    'org.codehaus.plexus:plexus-utils'           : '3.6.1',
+    'org.cyclonedx:cyclonedx-core-java'          : '11.0.1',
+    'org.jdom:jdom2'                             : '2.0.6.1',
+    'org.jsoup:jsoup'                            : '1.23.2',
+    'org.xerial:sqlite-jdbc'                     : '3.41.2.2',
+]
+def nettyFloor = '4.1.137.Final'
+def bouncyCastleFloor = '1.85'
+
+def below = { String version, String floor ->
+    List<Integer> a = version.findAll(/\d+/)*.toInteger()
+    List<Integer> b = floor.findAll(/\d+/)*.toInteger()
+    for (int i = 0; i < Math.max(a.size(), b.size()); i++) {
+        int x = i < a.size() ? a[i] : 0
+        int y = i < b.size() ? b[i] : 0
+        if (x != y) return x < y
+    }
+    false
+}
+
+def raise = { DependencyResolveDetails details ->
+    def group = details.requested.group
+    def name = details.requested.name
+    def version = details.requested.version
+    if (!version) return
+    String floor
+    if (group == 'io.netty' && version ==~ /4\.1\.\d+\.Final/) {
+        floor = nettyFloor
+    } else if (group == 'org.bouncycastle' && name.endsWith('-jdk18on')) {
+        floor = bouncyCastleFloor
+    } else {
+        floor = moduleFloors["$group:$name"]
+    }
+    if (!floor || !below(version, floor)) return
+    // Guava publishes one artifact per flavor: keep the one requested.
+    def flavor = group == 'com.google.guava' ? (version.endsWith('-android') ? '-android' : '-jre') : ''
+    details.useVersion(floor + flavor)
+    details.because('Aity vulnerability floor')
+}
+
+gradle.beforeProject { project ->
+    [project.buildscript.configurations, project.configurations].each { configurations ->
+        configurations.configureEach { resolutionStrategy.eachDependency(raise) }
+    }
+}
