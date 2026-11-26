@@ -11,7 +11,7 @@ Factory-specific rules:
   `build/upstream` expecting it to stick (materialize resets it). A change
   that Branding can express goes in `overlay/`; only a change that cannot
   ship otherwise becomes a Patch, with its `PATCHES.md` entry. Zero
-  Patches is the target; there is currently exactly one.
+  Patches is the target; `PATCHES.md` lists the current ones.
 - **The overlay overrides, it does not replace.** Branding lives in the
   `original` flavor source set (`owncloudApp/src/original/...`) precisely
   so upstream files stay untouched and Bumps only conflict on the one

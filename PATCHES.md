@@ -72,3 +72,27 @@ through the `original` flavor source set).
   device removal. Browser links carry no identity or credentials.
 - **Bump risk**: recheck `SettingsFragment.onCreatePreferences` and preference
   ordering. Both environments must materialize and open their own URLs.
+
+## 0004-vulnerability-dependency-floors.patch
+
+- **File**: `settings.gradle`, one appended line that applies the overlay's
+  `gradle/aity-dependency-floors.gradle`.
+- **What**: the overlay script raises vulnerable libraries to a fixed
+  version on every configuration of every project, the `buildscript`
+  classpath included: netty, jackson, protobuf, jose4j, jdom2,
+  plexus-utils, cyclonedx-core-java, Bouncy Castle and guava from AGP 8.7.2,
+  its Unified Test Platform and upstream's Gradle plugins; sqlite-jdbc and
+  guava from the KSP/Room classpath; Bouncy Castle (Robolectric) and jsoup
+  (espresso-contrib) from the test classpaths; guava in the app itself
+  (media3). A floor only raises, so a Bump that resolves newer keeps it.
+- **Why a Patch**: these are the Register's High/Critical findings with a
+  published fix. Only guava reaches the APK; the rest run on the build host
+  and in instrumented tests. The Pin's AGP, Room and test libraries are
+  upstream's choice, the version catalog is an upstream file the Overlay
+  must not shadow, and a `buildscript` classpath can only be constrained
+  from a script the build itself evaluates (an init script would not
+  survive a plain Android Studio build, same as 0001).
+- **Trap**: cyclonedx-core-java 11 pulls jackson 2.20.1, which is in no
+  fixed line, so the jackson floor is 2.21.7, not 2.18.x.
+- **Bump risk**: LOW (appends one line). On every Bump re-run the
+  `dependency-inventory` job and drop each floor the Pin resolves above.
