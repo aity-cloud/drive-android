@@ -40,7 +40,7 @@ default:
 
 include:
   - project: aity-cloud/shared
-    ref: bf93f546b56b96ede076b19d4a2aabea33b929e6
+    ref: 50a49f53e9ca0d2ac42a8dc027b73d3dfbae5a92
     file: jobs/vulnerability.yml
   - project: aity-cloud/drive/meta
     ref: main
