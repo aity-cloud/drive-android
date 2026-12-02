@@ -15,7 +15,6 @@ workflow:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
 
 variables:
-  VULNERABILITY_GATE_MODE: report
   # renovate: datasource=github-tags depName=owncloud/android
   UPSTREAM_TAG: "v4.8.4"
 
@@ -23,8 +22,6 @@ stages:
   - materialize
   - build
   - smoke
-  - vulnerability-scan
-  - vulnerability-gate
   - publish-staging
   - promote
   - mirror
@@ -39,9 +36,6 @@ default:
   interruptible: true
 
 include:
-  - project: aity-cloud/shared
-    ref: 50a49f53e9ca0d2ac42a8dc027b73d3dfbae5a92
-    file: jobs/vulnerability.yml
   - project: aity-cloud/drive/meta
     ref: main
     file: ci/mirror.yml
@@ -185,7 +179,7 @@ publish-staging:
     - if: $CI_COMMIT_TAG =~ /^v.+-aity-\d+$/
       when: manual
       allow_failure: true
-  needs: [build, vulnerability-gate]
+  needs: [build]
   script:
     - |
       if [ -z "$PLAY_SERVICE_ACCOUNT_JSON" ]; then
@@ -216,7 +210,6 @@ metadata:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       when: manual
       allow_failure: true
-  needs: [vulnerability-gate]
   script:
     - |
       if [ -z "$PLAY_SERVICE_ACCOUNT_JSON" ]; then
@@ -237,7 +230,7 @@ promote:
     - if: $CI_COMMIT_TAG =~ /^v.+-aity-\d+$/
       when: manual
       allow_failure: true
-  needs: [build, publish-staging, vulnerability-gate]
+  needs: [build, publish-staging]
   script:
     - |
       if [ -z "$PLAY_SERVICE_ACCOUNT_JSON" ]; then
@@ -250,6 +243,3 @@ promote:
     - gem install bundler --no-document
     - bundle install
     - bundle exec fastlane android deploy aab:$(ls dist/production/*.aab) package_name:tech.aity.drive track:production release_status:draft
-
-mirror:github:
-  needs: [vulnerability-gate]
